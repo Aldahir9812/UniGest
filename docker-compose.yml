@@ -1,0 +1,9 @@
+# Plantilla de servicios. Los Dockerfile se completarán con cada aplicación.
+services:
+  frontend:
+    build:
+      context: ./client
+
+  backend:
+    build:
+      context: ./service

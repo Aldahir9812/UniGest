@@ -1,0 +1,30 @@
+# Java y Maven
+*.class
+*.jar
+*.war
+*.ear
+target/
+
+# React y Node.js
+node_modules/
+build/
+dist/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IntelliJ IDEA y Visual Studio Code
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.vscode/
+*.code-workspace
+
+# Archivos de entorno locales
+.env
+.env.*
+!.env.example
