@@ -1,6 +1,6 @@
 # Interfaz web
 
-La interfaz de UniGest utiliza React, Bootstrap y JavaScript. La pantalla inicial comprueba la disponibilidad de la API y permite volver a intentar la conexión si el servicio no responde.
+La interfaz de UniGest utiliza React, Bootstrap y JavaScript. Permite iniciar sesión y consultar el estado de la API. SuperAdmin puede consultar, crear, editar y eliminar categorías. La sesión se guarda en memoria y termina al recargar la página o cuando vence el token.
 
 ## Ejecutar en local
 
@@ -11,6 +11,6 @@ npm ci
 npm run dev
 ```
 
-Abre la URL que indique Vite. La interfaz envía las solicitudes de `/api` al backend local en `http://127.0.0.1:8080`. Si el backend usa otro puerto, establece `UNIGEST_API_TARGET` antes de arrancar Vite.
+Abre la URL que indique Vite e inicia sesión con la cuenta SuperAdmin creada al arrancar la [API](../service/README.md). La interfaz envía las solicitudes de `/api` al backend local en `http://127.0.0.1:8080`. Si el backend usa otro puerto, establece `UNIGEST_API_TARGET` antes de arrancar Vite.
 
 Ejecuta `npm run build` para generar los archivos de producción en `dist/`.
