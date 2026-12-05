@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { requestJson } from './api.js';
 import CategoryCatalog from './CategoryCatalog.jsx';
+import Inventory from './Inventory.jsx';
 import ServiceStatus from './ServiceStatus.jsx';
 
 function LoginForm({ onLogin }) {
@@ -44,6 +45,9 @@ function LoginForm({ onLogin }) {
 export default function App() {
   const [session, setSession] = useState(null);
   const [notice, setNotice] = useState('');
+  const [page, setPage] = useState('inventory');
+  const admin = session?.roles.includes('SUPERADMIN');
+  const canChangeStatus = admin || session?.roles.includes('RESOURCE_MANAGER');
 
   const expireSession = useCallback(() => {
     setSession(null);
@@ -58,6 +62,7 @@ export default function App() {
 
   function login(nextSession) {
     setNotice('');
+    setPage('inventory');
     setSession(nextSession);
   }
 
@@ -85,11 +90,23 @@ export default function App() {
             <ServiceStatus />
           </>
         )}
-        {session?.roles.includes('SUPERADMIN') && (
-          <CategoryCatalog token={session.accessToken} onExpired={expireSession} />
+        {session && admin && (
+          <nav className="nav nav-pills gap-2 mb-4" aria-label="Secciones de UniGest">
+            <button type="button" className={`nav-link ${page === 'inventory' ? 'active' : ''}`}
+              aria-current={page === 'inventory' ? 'page' : undefined} onClick={() => setPage('inventory')}>
+              Inventario
+            </button>
+            <button type="button" className={`nav-link ${page === 'categories' ? 'active' : ''}`}
+              aria-current={page === 'categories' ? 'page' : undefined} onClick={() => setPage('categories')}>
+              Categorías
+            </button>
+          </nav>
         )}
-        {session && !session.roles.includes('SUPERADMIN') && (
-          <p>Tu rol no tiene acceso a la administración de categorías.</p>
+        {session && (
+          page === 'categories' && admin
+            ? <CategoryCatalog token={session.accessToken} onExpired={expireSession} />
+            : <Inventory token={session.accessToken} admin={admin} canChangeStatus={canChangeStatus}
+              onExpired={expireSession} onCategories={() => setPage('categories')} />
         )}
       </main>
     </>

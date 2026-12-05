@@ -1,6 +1,6 @@
 # Interfaz web
 
-La interfaz de UniGest utiliza React, Bootstrap y JavaScript. Permite iniciar sesión y consultar el estado de la API. SuperAdmin puede consultar, crear, editar y eliminar categorías. La sesión se guarda en memoria y termina al recargar la página o cuando vence el token.
+La interfaz de UniGest utiliza React, Bootstrap y JavaScript. Permite iniciar sesión y consultar el estado de la API. Los usuarios autenticados pueden consultar el inventario. SuperAdmin administra recursos y categorías. SuperAdmin y el responsable de recursos pueden cambiar la disponibilidad operativa. La sesión se guarda en memoria y termina al recargar la página o cuando vence el token.
 
 ## Ejecutar en local
 

@@ -19,7 +19,8 @@ export async function requestJson(path, { method = 'GET', token, body, signal } 
     throw new Error('No se pudo conectar con la API.');
   }
   if (!response.ok) {
-    const failure = new Error(errors[response.status] ?? 'Ocurrió un error al procesar la solicitud.');
+    const problem = response.status === 409 ? await response.json().catch(() => null) : null;
+    const failure = new Error(problem?.detail || errors[response.status] || 'Ocurrió un error al procesar la solicitud.');
     failure.status = response.status;
     throw failure;
   }
