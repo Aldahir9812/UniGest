@@ -41,5 +41,9 @@ Para comprobar la API, visita `http://127.0.0.1:8080/api/status` o arranca la in
 | `GET /api/categories` y `GET /api/categories/{id}` | SuperAdmin. Consultan el catálogo completo o una categoría. |
 | `POST /api/categories` y `PUT /api/categories/{id}` | SuperAdmin. Reciben `name` y una `description` opcional. El nombre debe ser único. |
 | `DELETE /api/categories/{id}` | SuperAdmin. Elimina una categoría. |
+| `GET /api/resources` y `GET /api/resources/{id}` | Todos los roles autenticados. Consultan los recursos, su categoría y su disponibilidad. |
+| `POST /api/resources` y `PUT /api/resources/{id}` | SuperAdmin. Registran y editan el código único `code`, el nombre `name`, la descripción opcional `description` y la categoría `categoryId`. |
+| `PATCH /api/resources/{id}/status` | SuperAdmin y responsable de recursos. Actualiza `status` a `AVAILABLE` o `MAINTENANCE`. |
+| `DELETE /api/resources/{id}` | SuperAdmin. Elimina un recurso. |
 
-Para el catálogo, envía el token en el encabezado `Authorization: Bearer <token>`.
+Para el catálogo y el inventario, envía el token en el encabezado `Authorization: Bearer <token>`. Cada recurso representa una unidad física y se registra como disponible. Antes de eliminar una categoría, reasigna sus recursos a otra categoría.

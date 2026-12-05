@@ -52,6 +52,11 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/status").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/api/categories", "/api/categories/**").hasRole("SUPERADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/resources", "/api/resources/*")
+                        .hasAnyRole("SUPERADMIN", "RESOURCE_MANAGER", "UNIVERSITY_USER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/resources/*/status")
+                        .hasAnyRole("SUPERADMIN", "RESOURCE_MANAGER")
+                        .requestMatchers("/api/resources", "/api/resources/**").hasRole("SUPERADMIN")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(auth)))
