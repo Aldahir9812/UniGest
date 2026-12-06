@@ -3,7 +3,7 @@ import { requestJson } from './api.js';
 
 const path = '/api/resources';
 const empty = { code: '', name: '', description: '', categoryId: '' };
-const statusNames = { AVAILABLE: 'Disponible', MAINTENANCE: 'En mantenimiento' };
+const statusNames = { AVAILABLE: 'Disponible', MAINTENANCE: 'En mantenimiento', ON_LOAN: 'Prestado' };
 const byName = (first, second) => first.name.localeCompare(second.name, 'es') || first.code.localeCompare(second.code);
 
 function ResourceForm({ form, setForm, categories, editing, busy, focusTarget, onSave, onCancel }) {
@@ -180,18 +180,22 @@ export default function Inventory({ token, admin, canChangeStatus, onExpired, on
                     {canChangeStatus && (
                       <td>
                         <div className="d-flex flex-wrap gap-2">
-                          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy || loading}
-                            aria-label={`${statusAction}: ${resource.code}`} onClick={() => updateStatus(resource)}>
-                            {statusAction}
-                          </button>
+                          {resource.status !== 'ON_LOAN' && (
+                            <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy || loading}
+                              aria-label={`${statusAction}: ${resource.code}`} onClick={() => updateStatus(resource)}>
+                              {statusAction}
+                            </button>
+                          )}
                           {admin && (
                             <>
                               <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy || loading}
                                 aria-label={`Editar recurso ${resource.code}`} onClick={() => edit(resource)}>Editar</button>
-                              <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy || loading}
-                                aria-label={`Eliminar recurso ${resource.code}`} onClick={() => remove(resource)}>
-                                Eliminar
-                              </button>
+                              {resource.status !== 'ON_LOAN' && (
+                                <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy || loading}
+                                  aria-label={`Eliminar recurso ${resource.code}`} onClick={() => remove(resource)}>
+                                  Eliminar
+                                </button>
+                              )}
                             </>
                           )}
                         </div>

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { requestJson } from './api.js';
 import CategoryCatalog from './CategoryCatalog.jsx';
 import Inventory from './Inventory.jsx';
+import LoanDesk from './LoanDesk.jsx';
+import Reports from './Reports.jsx';
 import ServiceStatus from './ServiceStatus.jsx';
+import UserManagement from './UserManagement.jsx';
 
 function LoginForm({ onLogin }) {
   const [error, setError] = useState('');
@@ -48,6 +51,13 @@ export default function App() {
   const [page, setPage] = useState('inventory');
   const admin = session?.roles.includes('SUPERADMIN');
   const canChangeStatus = admin || session?.roles.includes('RESOURCE_MANAGER');
+  const pages = [
+    ['inventory', 'Inventario', true],
+    ['loans', canChangeStatus ? 'Préstamos e historial' : 'Mis préstamos', true],
+    ['categories', 'Categorías', admin],
+    ['users', 'Usuarios', admin],
+    ['reports', 'Reportes', admin],
+  ];
 
   const expireSession = useCallback(() => {
     setSession(null);
@@ -90,23 +100,31 @@ export default function App() {
             <ServiceStatus />
           </>
         )}
-        {session && admin && (
+        {session && (
           <nav className="nav nav-pills gap-2 mb-4" aria-label="Secciones de UniGest">
-            <button type="button" className={`nav-link ${page === 'inventory' ? 'active' : ''}`}
-              aria-current={page === 'inventory' ? 'page' : undefined} onClick={() => setPage('inventory')}>
-              Inventario
-            </button>
-            <button type="button" className={`nav-link ${page === 'categories' ? 'active' : ''}`}
-              aria-current={page === 'categories' ? 'page' : undefined} onClick={() => setPage('categories')}>
-              Categorías
-            </button>
+            {pages.filter(([, , allowed]) => allowed).map(([id, label]) => (
+              <button key={id} type="button" className={`nav-link ${page === id ? 'active' : ''}`}
+                aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
+                {label}
+              </button>
+            ))}
           </nav>
         )}
-        {session && (
-          page === 'categories' && admin
-            ? <CategoryCatalog token={session.accessToken} onExpired={expireSession} />
-            : <Inventory token={session.accessToken} admin={admin} canChangeStatus={canChangeStatus}
-              onExpired={expireSession} onCategories={() => setPage('categories')} />
+        {session && page === 'inventory' && (
+          <Inventory token={session.accessToken} admin={admin} canChangeStatus={canChangeStatus}
+            onExpired={expireSession} onCategories={() => setPage('categories')} />
+        )}
+        {session && page === 'loans' && (
+          <LoanDesk token={session.accessToken} staff={canChangeStatus} onExpired={expireSession} />
+        )}
+        {admin && page === 'categories' && (
+          <CategoryCatalog token={session.accessToken} onExpired={expireSession} />
+        )}
+        {admin && page === 'users' && (
+          <UserManagement token={session.accessToken} onExpired={expireSession} />
+        )}
+        {admin && page === 'reports' && (
+          <Reports token={session.accessToken} onExpired={expireSession} />
         )}
       </main>
     </>
