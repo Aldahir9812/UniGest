@@ -2,5 +2,6 @@ package mx.unigest.inventory;
 
 public enum ResourceStatus {
     AVAILABLE,
-    MAINTENANCE
+    MAINTENANCE,
+    ON_LOAN
 }

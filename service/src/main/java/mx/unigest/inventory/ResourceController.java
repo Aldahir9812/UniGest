@@ -58,14 +58,21 @@ class ResourceController {
 
     @PatchMapping("/{id}/status")
     Resource changeStatus(@PathVariable long id, @Valid @RequestBody StatusRequest input) {
+        if (input.status() == ResourceStatus.ON_LOAN) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usa el módulo de préstamos para prestar el recurso.");
+        }
         return resources.changeStatus(id, input.status()).orElseThrow(ResourceController::notFound);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable long id) {
-        if (!resources.delete(id)) {
-            throw notFound();
+        try {
+            if (!resources.delete(id)) {
+                throw notFound();
+            }
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El recurso tiene historial de préstamos y debe conservarse.");
         }
     }
 

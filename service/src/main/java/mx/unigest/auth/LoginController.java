@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -47,7 +48,7 @@ class LoginController {
         try {
             user = authentication.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
-        } catch (BadCredentialsException exception) {
+        } catch (BadCredentialsException | DisabledException exception) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos");
         }
 
@@ -63,6 +64,7 @@ class LoginController {
                 .issuedAt(now)
                 .expiresAt(now.plus(TOKEN_LIFETIME))
                 .claim("roles", roles)
+                .claim("version", ((AccountPrincipal) user.getPrincipal()).sessionVersion())
                 .build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();

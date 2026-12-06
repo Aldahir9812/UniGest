@@ -17,10 +17,13 @@ class Accounts {
     }
 
     Optional<Account> find(String email) {
-        return database.sql("SELECT email, password_hash, role FROM app_users WHERE email = :email")
+        return database.sql("""
+                SELECT email, password_hash, role, enabled, session_version FROM app_users WHERE email = :email
+                """)
                 .param("email", normalizeEmail(email))
                 .query((row, index) -> new Account(row.getString("email"),
-                        row.getString("password_hash"), row.getString("role")))
+                        row.getString("password_hash"), row.getString("role"),
+                        row.getBoolean("enabled"), row.getLong("session_version")))
                 .optional();
     }
 
@@ -42,6 +45,6 @@ class Accounts {
         return password.getBytes(StandardCharsets.UTF_8).length;
     }
 
-    record Account(String email, String passwordHash, String role) {
+    record Account(String email, String passwordHash, String role, boolean enabled, long sessionVersion) {
     }
 }

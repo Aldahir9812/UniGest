@@ -6,15 +6,19 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Repository
 class Resources {
 
     private static final String SELECT = """
-            SELECT r.id, r.code, r.name, r.description, r.category_id, c.name AS category_name, r.status
+            SELECT r.id, r.code, r.name, r.description, r.category_id, c.name AS category_name,
+                   CASE WHEN l.id IS NOT NULL THEN 'ON_LOAN' ELSE r.status END AS status
             FROM resources r JOIN categories c ON c.id = r.category_id
+            LEFT JOIN loans l ON l.active_resource_id = r.id
             """;
 
     private static final RowMapper<Resource> RESOURCE = (row, index) -> new Resource(
@@ -58,9 +62,17 @@ class Resources {
 
     @Transactional
     Optional<Resource> changeStatus(long id, ResourceStatus status) {
-        int updated = database.sql("UPDATE resources SET status = :status WHERE id = :id")
+        if (database.sql("SELECT id FROM resources WHERE id = :id FOR UPDATE")
+                .param("id", id).query(Long.class).optional().isEmpty()) {
+            return Optional.empty();
+        }
+        if (database.sql("SELECT id FROM loans WHERE active_resource_id = :id")
+                .param("id", id).query(Long.class).optional().isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Registra la devolución antes de cambiar la disponibilidad.");
+        }
+        database.sql("UPDATE resources SET status = :status WHERE id = :id")
                 .param("status", status.name()).param("id", id).update();
-        return updated == 0 ? Optional.empty() : find(id);
+        return find(id);
     }
 
     boolean delete(long id) {

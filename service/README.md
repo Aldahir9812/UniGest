@@ -45,5 +45,16 @@ Para comprobar la API, visita `http://127.0.0.1:8080/api/status` o arranca la in
 | `POST /api/resources` y `PUT /api/resources/{id}` | SuperAdmin. Registran y editan el código único `code`, el nombre `name`, la descripción opcional `description` y la categoría `categoryId`. |
 | `PATCH /api/resources/{id}/status` | SuperAdmin y responsable de recursos. Actualiza `status` a `AVAILABLE` o `MAINTENANCE`. |
 | `DELETE /api/resources/{id}` | SuperAdmin. Elimina un recurso. |
+| `GET /api/users` y `POST /api/users` | SuperAdmin. Lista y crea cuentas de usuarios universitarios y responsables de recursos. El alta recibe `email`, `password` y `role`. |
+| `PUT /api/users/{id}` | SuperAdmin. Cambia `role`, `enabled` y, opcionalmente, `password`. El correo identifica el historial y se conserva. |
+| `GET /api/loans` | SuperAdmin y responsable consultan todo el historial. El usuario universitario solo consulta sus propios préstamos. |
+| `GET /api/loans/borrowers` | SuperAdmin y responsable consultan los usuarios universitarios activos para registrar un préstamo. |
+| `POST /api/loans` | SuperAdmin y responsable. Recibe `resourceId`, `borrowerId` y `dueOn` en formato `YYYY-MM-DD`. |
+| `POST /api/loans/{id}/return` | SuperAdmin y responsable. Registra la devolución y libera el recurso. |
+| `GET /api/reports/summary` | SuperAdmin. Consulta indicadores de inventario, préstamos vencidos y devoluciones. |
 
-Para el catálogo y el inventario, envía el token en el encabezado `Authorization: Bearer <token>`. Cada recurso representa una unidad física y se registra como disponible. Antes de eliminar una categoría, reasigna sus recursos a otra categoría.
+Para las rutas protegidas, envía el token en el encabezado `Authorization: Bearer <token>`. Cada recurso representa una unidad física y se registra como disponible. Antes de eliminar una categoría, reasigna sus recursos a otra categoría.
+
+El inventario muestra `ON_LOAN` mientras exista un préstamo activo. La API conserva los recursos con historial y rechaza los préstamos simultáneos sobre la misma unidad. Un préstamo vence a partir del día posterior a su fecha límite en la zona horaria de Ciudad de México.
+
+Las cuentas con historial se conservan mediante desactivación. La modificación de una cuenta invalida sus tokens anteriores. La cuenta SuperAdmin inicial se crea mediante variables de entorno y está protegida contra cambios desde la interfaz.

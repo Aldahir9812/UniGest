@@ -15,12 +15,16 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -51,6 +55,10 @@ class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/status").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers("/api/users", "/api/users/**", "/api/reports/summary").hasRole("SUPERADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/loans")
+                        .hasAnyRole("SUPERADMIN", "RESOURCE_MANAGER", "UNIVERSITY_USER")
+                        .requestMatchers("/api/loans", "/api/loans/**").hasAnyRole("SUPERADMIN", "RESOURCE_MANAGER")
                         .requestMatchers("/api/categories", "/api/categories/**").hasRole("SUPERADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/resources", "/api/resources/*")
                         .hasAnyRole("SUPERADMIN", "RESOURCE_MANAGER", "UNIVERSITY_USER")
@@ -71,10 +79,7 @@ class SecurityConfiguration {
     @Bean
     UserDetailsService userDetailsService(Accounts accounts) {
         return email -> accounts.find(email)
-                .map(account -> User.withUsername(account.email())
-                        .password(account.passwordHash())
-                        .roles(account.role())
-                        .build())
+                .map(AccountPrincipal::new)
                 .orElseThrow(() -> new UsernameNotFoundException("Cuenta desconocida"));
     }
 
@@ -105,9 +110,18 @@ class SecurityConfiguration {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(SecretKey key) {
+    JwtDecoder jwtDecoder(SecretKey key, Accounts accounts) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(TOKEN_ISSUER));
+        OAuth2TokenValidator<Jwt> activeSession = token -> {
+            if (token.getSubject() != null && token.getClaims().get("version") instanceof Number version
+                    && accounts.find(token.getSubject()).filter(account ->
+                            account.enabled() && account.sessionVersion() == version.longValue()).isPresent()) {
+                return OAuth2TokenValidatorResult.success();
+            }
+            return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Sesión inválida", null));
+        };
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(TOKEN_ISSUER), activeSession));
         return decoder;
     }
 }
