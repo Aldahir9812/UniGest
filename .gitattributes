@@ -1,0 +1,6 @@
+# Scripts y archivos de despliegue siempre con LF (se ejecutan en Linux/EC2)
+*.sh        text eol=lf
+Jenkinsfile text eol=lf
+*.yml       text eol=lf
+*.conf      text eol=lf
+.env.example text eol=lf
