@@ -1,30 +1,34 @@
 # Despliegue de UniGest en EC2
 
-UniGest utiliza dos imágenes. Nginx sirve la interfaz React en el puerto interno 80 y envía `/api/` a Spring Boot en el puerto interno 8080. Compose conecta el frontend al proxy inverso del equipo y la API a MySQL 8 compartido. Los servicios de UniGest quedan accesibles a través de sus redes Docker.
+UniGest utiliza dos imágenes. El Nginx del contenedor `frontend` sirve la interfaz React y envía `/api/` a Spring Boot (puerto interno 8080) por la red privada `app`. Solo el frontend se publica, y únicamente en `127.0.0.1` del EC2. El Nginx instalado en el host termina HTTPS (Certbot) y hace proxy a ese puerto. La API se conecta a MySQL 8 compartido por la red Docker `mysql-net`.
+
+| Ambiente | URL pública | Puerto interno (blue / green) |
+| --- | --- | --- |
+| Prod | `https://unigest.<dominio>.duckdns.org` | `127.0.0.1:3301` / `3351` |
+| Test | `https://test-unigest.<dominio>.duckdns.org` | `127.0.0.1:3311` / `3361` |
 
 ## Preparar EC2 y Jenkins
 
-1. Instala Docker y el complemento Compose en el agente Linux de Jenkins. Asigna al agente la etiqueta `docker` y acceso al daemon Docker de EC2. Las imágenes se construyen y se ejecutan en ese mismo daemon.
-2. Conecta el proxy inverso y MySQL a sus respectivas redes Docker externas. Configura un esquema y una cuenta de MySQL para cada entorno. La API aplica migraciones con Flyway, por lo que la cuenta necesita los permisos de migración y de operación sobre su propio esquema.
-3. Crea un **Multibranch Pipeline** con **GitHub Branch Source**. Usa una credencial de Jenkins con acceso al repositorio privado `Aldahir9812/UniGest`. Descubre `develop`, `test` y `prod`, y configura la integración por webhook con la URL de Jenkins. Un agente con acceso a Docker debe ejecutar únicamente código confiable del proyecto.
-4. Crea dos credenciales de Jenkins de tipo **Secret file** con IDs `unigest-test-env` y `unigest-prod-env`. Usa [la plantilla de variables](../.env.example). Define `UNIGEST_PROXY_NETWORK`, `UNIGEST_DATABASE_NETWORK` y los datos de MySQL. `DB_HOST` debe resolver desde la red de MySQL. Usa una clave JWT distinta en cada entorno. Las variables `SUPERADMIN_EMAIL` y `SUPERADMIN_PASSWORD` crean la primera cuenta. Jenkins asigna el alias del frontend según la rama.
-5. En el proxy compartido, apunta el destino de pruebas a `http://unigest-test:80` y el de producción a `http://unigest-prod:80`. Configura los nombres externos con el equipo y verifica HTTPS mediante su configuración común de DuckDNS, Nginx y Certbot.
+1. El aprovisionamiento del servidor (`setup_ec2.sh`) instala Docker, Jenkins nativo, Nginx y Certbot. También crea la red `mysql-net`, el contenedor MySQL y los esquemas `unigest_test` y `unigest_prod`, cada uno con su usuario y permisos de migración Flyway.
+2. Crea un **Multibranch Pipeline** con **GitHub Branch Source** que descubra `develop`, `test` y `prod`, y activa el webhook de GitHub hacia Jenkins.
+3. Crea dos credenciales de Jenkins de tipo **Secret file** con IDs `unigest-test-env` y `unigest-prod-env`, a partir de [la plantilla de variables](../.env.example). Usa una clave JWT distinta en cada entorno. `SUPERADMIN_EMAIL` y `SUPERADMIN_PASSWORD` crean la primera cuenta.
 
 ## Flujo de ramas
 
 - `develop` construye las dos imágenes.
-- El PR `develop → test` entrega a pruebas. Tras fusionarlo, Jenkins levanta `unigest-test` y comprueba que Nginx responda por `/api/status`.
-- Después de verificar el HTTPS y el recorrido funcional en pruebas, el PR `test → prod` entrega a producción. Jenkins levanta `unigest-prod` con su propia configuración.
+- El PR `develop → test` entrega a pruebas. Tras fusionarlo, Jenkins hace un despliegue **blue/green**:
+  1. Levanta el color inactivo.
+  2. Espera a que el healthcheck `/api/status` esté `healthy`.
+  3. Cambia el upstream del Nginx del host, recarga y apaga el color anterior.
+- Después de verificar el HTTPS y el recorrido funcional en pruebas, el PR `test → prod` entrega a producción con el mismo mecanismo.
 - `main` conserva la subida inicial según la rúbrica.
 
 ## Ejecutar Compose manualmente en el servidor
 
-Desde la raíz del repositorio, usa un archivo de entorno seguro con los valores del entorno que vayas a levantar. Incluye `UNIGEST_PROXY_ALIAS` y usa un nombre de proyecto distinto para cada entorno.
-
 ```sh
-docker compose --env-file /ruta/segura/unigest-test.env -p unigest-test config --quiet
-docker compose --env-file /ruta/segura/unigest-test.env -p unigest-test up --build --wait --wait-timeout 150
-docker compose --env-file /ruta/segura/unigest-test.env -p unigest-test ps
+export IMAGE_TAG=manual FRONT_PORT=3311
+docker compose --env-file /ruta/segura/unigest-test.env -p unigest-test-manual up --build --wait --wait-timeout 300
+curl -fsS http://127.0.0.1:3311/api/status
 ```
 
 Para comprobar la ruta pública, solicita `GET /api/status` en el dominio HTTPS asignado. Debe responder `{"status":"UP"}`. Para validar el despliegue de pruebas, sigue el [recorrido de demostración](../client/README.md#recorrido-de-demostración).
