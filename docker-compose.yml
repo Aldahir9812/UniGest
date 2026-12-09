@@ -1,9 +1,73 @@
-# Plantilla de servicios. Los Dockerfile se completarán con cada aplicación.
+# =============================================================================
+# UniGest — Frontend (Nginx + React) + Backend (Spring Boot) por ambiente
+#
+# - El .env real lo inyecta Jenkins desde Credentials (unigest-test-env / unigest-prod-env).
+# - Solo el frontend se publica, y únicamente en 127.0.0.1. Su Nginx interno sirve
+#   la SPA y reenvía /api/ al backend por la red privada "app" (internal).
+# - El Nginx del host termina TLS: https://unigest.<dominio> -> 127.0.0.1:FRONT_PORT
+# - deploy/bluegreen.sh define FRONT_PORT según el color (blue = base, green = base + 50):
+#     prod: 3301 / 3351     test: 3311 / 3361
+# =============================================================================
+name: unigest
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   frontend:
+    image: unigest-frontend:${IMAGE_TAG:?Definir IMAGE_TAG}
     build:
       context: ./client
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONT_PORT:?Definir FRONT_PORT}:80"
+    mem_limit: 64m
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/status"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+    networks: [app, edge]
+    logging: *logging
 
   backend:
+    image: unigest-backend:${IMAGE_TAG:?Definir IMAGE_TAG}
     build:
       context: ./service
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:?Indica el esquema de MySQL}
+      DB_USER: ${DB_USER:?Indica la cuenta de MySQL}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura la contraseña de MySQL}
+      JWT_SECRET: ${JWT_SECRET:?Configura la clave JWT}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m}
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/status"]
+      interval: 10s
+      timeout: 4s
+      start_period: 90s
+      retries: 10
+    networks: [app, mysql]
+    logging: *logging
+
+networks:
+  # Red privada frontend <-> backend, sin salida a Internet
+  app:
+    internal: true
+  # Red puente del frontend para poder publicar en 127.0.0.1
+  edge: {}
+  # Red compartida con el contenedor MySQL del servidor (alias "mysql")
+  mysql:
+    external: true
+    name: ${MYSQL_NETWORK:-mysql-net}
