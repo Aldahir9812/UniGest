@@ -1,9 +1,53 @@
-# Plantilla de servicios. Los Dockerfile se completarán con cada aplicación.
 services:
   frontend:
+    image: unigest-frontend:${UNIGEST_IMAGE_TAG:-local}
     build:
       context: ./client
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/status"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+    networks:
+      app:
+      proxy:
+        aliases:
+          - ${UNIGEST_PROXY_ALIAS:?Indica el alias del frontend en la red del proxy}
 
   backend:
+    image: unigest-backend:${UNIGEST_IMAGE_TAG:-local}
     build:
       context: ./service
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:?Indica el host de MySQL}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:?Indica el esquema de MySQL}
+      DB_USER: ${DB_USER:?Indica la cuenta de MySQL}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura la contraseña de MySQL}
+      JWT_SECRET: ${JWT_SECRET:?Configura la clave JWT}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/status"]
+      interval: 10s
+      timeout: 4s
+      start_period: 35s
+      retries: 5
+    networks:
+      app:
+      database:
+
+networks:
+  app:
+    internal: true
+  proxy:
+    external: true
+    name: ${UNIGEST_PROXY_NETWORK:?Indica la red Docker del proxy}
+  database:
+    external: true
+    name: ${UNIGEST_DATABASE_NETWORK:?Indica la red Docker de MySQL}

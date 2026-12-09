@@ -59,4 +59,4 @@ UniGest/
 └── README.md
 ```
 
-Las plantillas de Docker, Compose y Jenkins se completarán cuando existan las aplicaciones y se definan sus requisitos de construcción y ejecución.
+El despliegue en EC2 utiliza Docker Compose y Jenkins Multibranch. La [guía de infraestructura](infrastructure/README.md) detalla las redes compartidas, las credenciales, el proxy inverso y el flujo de ramas.

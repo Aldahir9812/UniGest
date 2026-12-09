@@ -1,22 +1,41 @@
 pipeline {
-    agent none
+    agent { label 'docker' }
+
+    options {
+        disableConcurrentBuilds()
+    }
 
     stages {
-        stage('Preparación') {
+        stage('Construir imágenes') {
             steps {
-                echo 'Validación del repositorio pendiente de definir.'
+                sh '''
+                    set -eu
+                    docker build -t "unigest-backend:$GIT_COMMIT" service
+                    docker build -t "unigest-frontend:$GIT_COMMIT" client
+                '''
             }
         }
 
-        stage('Construcción') {
-            steps {
-                echo 'Construcción pendiente de la implementación de la interfaz y la API.'
+        stage('Desplegar y verificar') {
+            when {
+                anyOf {
+                    branch 'test'
+                    branch 'prod'
+                }
             }
-        }
-
-        stage('Pruebas') {
             steps {
-                echo 'Ejecución de pruebas pendiente de la implementación de las aplicaciones.'
+                script {
+                    withCredentials([file(credentialsId: "unigest-${env.BRANCH_NAME}-env", variable: 'UNIGEST_ENV_FILE')]) {
+                        sh '''
+                            set -eu
+                            export UNIGEST_IMAGE_TAG="$GIT_COMMIT"
+                            export UNIGEST_PROXY_ALIAS="unigest-$BRANCH_NAME"
+                            docker compose --env-file "$UNIGEST_ENV_FILE" -p "unigest-$BRANCH_NAME" config --quiet
+                            docker compose --env-file "$UNIGEST_ENV_FILE" -p "unigest-$BRANCH_NAME" up --no-build --wait --wait-timeout 150
+                            docker compose --env-file "$UNIGEST_ENV_FILE" -p "unigest-$BRANCH_NAME" ps
+                        '''
+                    }
+                }
             }
         }
     }
