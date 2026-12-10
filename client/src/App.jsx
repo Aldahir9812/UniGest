@@ -92,7 +92,7 @@ export default function App() {
         </div>
       </header>
       <main className="container py-5">
-        <h1 className="display-5 fw-bold mb-3">Recursos universitarios</h1>
+        <h1 className="display-5 fw-bold mb-3">esqueler</h1>
         {!session && (
           <>
             {notice && <p role="status">{notice}</p>}
